@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Збудуй будинок</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg: #111111;
+  --surface: #1c1c1c;
+  --surface2: #242424;
+  --border: rgba(255,255,255,0.07);
+  --border-hover: rgba(255,255,255,0.16);
+  --border-active: rgba(255,255,255,0.45);
+  --text: #efefef;
+  --text-sec: #666;
+  --text-muted: #3a3a3a;
+  --correct: #4ade80;
+  --wrong: #f87171;
+  --radius: 13px;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', -apple-system, sans-serif;
+  overscroll-behavior: none;
+}
+
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 36px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* TOP BAR */
+.top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 22px;
+  margin-bottom: 8px;
+}
+.top-label {
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.step-dots { display: flex; gap: 5px; }
+.dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--surface2);
+  transition: background 0.3s;
+}
+.dot.done { background: rgba(255,255,255,0.3); }
+.dot.active { background: rgba(255,255,255,0.75); }
+
+.prog-track {
+  height: 1px;
+  background: var(--border);
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+.prog-fill {
+  height: 100%;
+  background: rgba(255,255,255,0.22);
+  transition: width 0.5s ease;
+}
+
+/* HOUSE */
+.house-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 14px;
+}
+#drop-zone {
+  padding: 6px;
+  border-radius: 14px;
+  transition: background 0.2s;
+}
+#drop-zone.over { background: rgba(255,255,255,0.03); }
+
+.drop-hint {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  letter-spacing: 0.04em;
+  height: 16px;
+  transition: color 0.25s;
+}
+.drop-hint.active { color: rgba(255,255,255,0.38); }
+.drop-hint.success { color: var(--correct); }
+
+/* QUESTION */
+.q-scene {
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 7px;
+  font-weight: 500;
+}
+.q-text {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+  margin-bottom: 14px;
+  letter-spacing: -0.02em;
+}
+
+/* BLOCKS */
+.blocks-zone {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.block-card {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 13px 10px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: border-color 0.15s, opacity 0.15s, transform 0.15s, background 0.15s;
+  text-align: center;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.block-card:hover { border-color: var(--border-hover); }
+.block-card.picked { opacity: 0.3; border-style: dashed; transform: scale(0.97); }
+.block-card.disabled { opacity: 0.2; pointer-events: none; }
+.block-card.shake { animation: shake 0.35s ease; }
+.block-card.correct-flash { border-color: var(--correct); background: rgba(74,222,128,0.07); }
+@keyframes shake {
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-7px)}
+  40%{transform:translateX(7px)}
+  60%{transform:translateX(-4px)}
+  80%{transform:translateX(4px)}
+}
+.block-label {
+  font-size: 12px;
+  color: rgba(255,255,255,0.62);
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+/* GHOST */
+#ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.93;
+  border-radius: var(--radius);
+  background: #252525;
+  border: 1px solid rgba(255,255,255,0.28);
+  padding: 13px 14px;
+  text-align: center;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.4;
+  font-family: 'Inter', -apple-system, sans-serif;
+}
+
+/* FEEDBACK */
+.feedback {
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--wrong);
+  line-height: 1.55;
+  padding: 0 2px;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.feedback.show { opacity: 1; }
+
+/* INTRO */
+.intro {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: 44px;
+}
+.intro-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 22px;
+  font-weight: 500;
+}
+.intro-emoji { font-size: 52px; margin-bottom: 18px; line-height: 1; }
+.intro-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  margin-bottom: 12px;
+}
+.intro-sub {
+  font-size: 15px;
+  color: var(--text-sec);
+  line-height: 1.65;
+  margin-bottom: auto;
+}
+.intro-info {
+  display: flex;
+  gap: 20px;
+  margin: 28px 0;
+  padding: 18px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+.info-stat { display: flex; flex-direction: column; gap: 3px; }
+.info-num { font-size: 17px; font-weight: 600; color: var(--text); }
+.info-label { font-size: 12px; color: var(--text-muted); }
+
+/* RESULT */
+.result {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: 28px;
+}
+.result-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+  font-weight: 500;
+}
+.result-emoji { font-size: 52px; margin-bottom: 16px; display: block; line-height: 1; }
+.result-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.03em;
+  margin-bottom: 10px;
+  line-height: 1.2;
+}
+.result-desc {
+  font-size: 14px;
+  color: var(--text-sec);
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+.result-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 24px;
+}
+.r-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  background: var(--surface);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-sec);
+}
+.r-step-e { font-size: 15px; }
+
+/* BUTTONS */
+.primary-btn {
+  width: 100%;
+  padding: 15px;
+  background: var(--text);
+  color: #111;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.12s, transform 0.1s;
+  letter-spacing: -0.01em;
+}
+.primary-btn:active { transform: scale(0.98); opacity: 0.9; }
+.sec-btn {
+  width: 100%;
+  padding: 13px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  margin-top: 8px;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-in { animation: fadeUp 0.28s ease forwards; }
+</style>
+</head>
+<body>
+<div id="app"><div id="root"></div></div>
+<div id="ghost"></div>
+
+<script>
+if (window.Telegram?.WebApp) {
+  Telegram.WebApp.ready();
+  Telegram.WebApp.expand();
+  Telegram.WebApp.setHeaderColor('#111111');
+  Telegram.WebApp.setBackgroundColor('#111111');
+}
+
+const steps = [
+  {
+    scene: "Клієнт написав — потрібен логотип",
+    question: "З чого починаєш?",
+    floor: "Бріфування", emoji: "🗒",
+    correct: { label: "Домовляюсь на дзвінок — заповнюємо бриф разом" },
+    wrong: [
+      { label: "Одразу відкриваю Figma і починаю", feedback: "Без бріфу ризикуєш зробити не те і переробляти двічі" },
+      { label: "Гуглю що зараз у тренді", feedback: "Тренди — не бриф. Клієнт хоче своє, а не модне" }
+    ]
+  },
+  {
+    scene: "Бриф є. Клієнт — стоматологія преміум",
+    question: "Що далі?",
+    floor: "Дослідження", emoji: "🔍",
+    correct: { label: "Збираю референси, дивлюсь конкурентів, вивчаю аудиторію" },
+    wrong: [
+      { label: "Відразу скетчі — навіщо витрачати час", feedback: "Без дослідження малюєш навмання — 80% правок звідси" },
+      { label: "Прошу клієнта надіслати референси", feedback: "Клієнт знає бізнес, але не дизайн. Дослідження — твоя задача" }
+    ]
+  },
+  {
+    scene: "Ринок вивчений, референси зібрані",
+    question: "Що робиш?",
+    floor: "Концепція", emoji: "✏️",
+    correct: { label: "Роблю скетчі і концепцію — ідеї на папері до Figma" },
+    wrong: [
+      { label: "Одразу фінальний макет у кольорі", feedback: "Скетч — 1 година, переробка макету після правок — цілий день" },
+      { label: "Ще раз уточнюю деталі у клієнта", feedback: "На цьому етапі думай ідеями. Деталі — потім" }
+    ]
+  },
+  {
+    scene: "Три концепції готові",
+    question: "Наступний крок?",
+    floor: "Погодження", emoji: "🤝",
+    correct: { label: "Показую концепції клієнту і погоджую напрямок" },
+    wrong: [
+      { label: "Вибираю найкращу сам і роблю фінал", feedback: "Без погодження йдеш наосліп — «не те» почуєш вже після фіналу" },
+      { label: "Надсилаю всі три відразу у Figma", feedback: "Figma — це фінал, а не концепт. Спочатку погоджуй напрямок" }
+    ]
+  },
+  {
+    scene: "Концепцію затвердили",
+    question: "Твій крок?",
+    floor: "Дизайн", emoji: "🎨",
+    correct: { label: "Роблю фінальний дизайн у Figma" },
+    wrong: [
+      { label: "Надсилаю скетч — концепція ж вже є", feedback: "Скетч — ідея. Клієнт платить за фінальний файл" },
+      { label: "Роблю три варіанти дизайну на вибір", feedback: "Ти вже погодив напрямок. Три варіанти — це відсутність рішення" }
+    ]
+  },
+  {
+    scene: "Дизайн готовий. Клієнт хоче змін",
+    question: "Що робиш?",
+    floor: "Правки", emoji: "🔄",
+    correct: { label: "Беру один раунд правок у рамках брифу" },
+    wrong: [
+      { label: "Відмовляюсь — ми погодили концепцію", feedback: "Правки — частина процесу. Один раунд — норм і чесно" },
+      { label: "Погоджуюсь на будь-які правки без обмежень", feedback: "Без рамок ти знецінюєш свою роботу. Кількість правок — в договорі" }
+    ]
+  },
+  {
+    scene: "Клієнт прийняв роботу і заплатив",
+    question: "Як закриваєш проєкт?",
+    floor: "Відгук", emoji: "⭐",
+    correct: { label: "Прошу відгук і зберігаю кейс у портфоліо" },
+    wrong: [
+      { label: "Надсилаю фінальні файли і зникаю", feedback: "Відгук і кейс — це твій наступний клієнт. Без них — з нуля" },
+      { label: "Питаю чи немає ще правок — раптом щось не так", feedback: "Клієнт прийняв і заплатив — проєкт закритий. Не відкривай закрите" }
+    ]
+  }
+];
+
+const TOTAL = steps.length;
+let current = 0;
+let origRect = null;
+
+const SVG_W = 240;
+const FLOOR_H = 36;
+const FOUND_H = 44;
+const ROOF_H = 54;
+const TOTAL_H = ROOF_H + (TOTAL - 2) * FLOOR_H + FOUND_H;
+
+function floorY(i) {
+  if (i === 0) return TOTAL_H - FOUND_H;
+  if (i === TOTAL - 1) return 0;
+  return TOTAL_H - FOUND_H - i * FLOOR_H;
+}
+
+function houseSVG() {
+  let out = `<svg viewBox="0 0 ${SVG_W} ${TOTAL_H}" width="${SVG_W}" height="${TOTAL_H}" xmlns="http://www.w3.org/2000/svg">`;
+
+  // Foundation
+  const fy0 = floorY(0);
+  out += svgFloor(0, SVG_W, fy0, FOUND_H, current > 0, current === 0, steps[0].emoji, steps[0].floor, true);
+
+  // Middle floors
+  for (let i = 1; i <= TOTAL - 2; i++) {
+    out += svgFloor(i, SVG_W - 16, floorY(i), FLOOR_H, current > i, current === i, steps[i].emoji, steps[i].floor, false);
+  }
+
+  // Roof
+  const rb = floorY(TOTAL - 2);
+  const rt = rb - ROOF_H;
+  const mid = SVG_W / 2;
+  const built = current > TOTAL - 1, active = current === TOTAL - 1;
+  const rf = built ? 'rgba(255,255,255,0.07)' : active ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.01)';
+  const rs = built ? 'rgba(255,255,255,0.2)' : active ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.06)';
+  const dash = active ? 'stroke-dasharray="5,3"' : '';
+  const tf = built ? 'rgba(255,255,255,0.75)' : active ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.14)';
+  out += `<polygon points="${mid},${rt} ${SVG_W-8},${rb} 8,${rb}" fill="${rf}" stroke="${rs}" stroke-width="1" ${dash}/>`;
+  out += `<text x="${mid}" y="${rt + ROOF_H * 0.52}" text-anchor="middle" font-size="10" fill="${tf}" font-family="Inter,-apple-system,sans-serif" font-weight="500">${steps[TOTAL-1].emoji} ${steps[TOTAL-1].floor}</text>`;
+  out += `</svg>`;
+  return out;
+}
+
+function svgFloor(i, w, y, h, built, active, emoji, label, isFound) {
+  const x = (SVG_W - w) / 2;
+  const fill = built ? 'rgba(255,255,255,0.07)' : active ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.01)';
+  const stroke = built ? 'rgba(255,255,255,0.2)' : active ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.06)';
+  const dash = active ? 'stroke-dasharray="5,3"' : '';
+  const tf = built ? 'rgba(255,255,255,0.75)' : active ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.13)';
+  const mid = SVG_W / 2;
+  let txt = `<text x="${mid}" y="${y + h/2 + 4}" text-anchor="middle" font-size="11" fill="${tf}" font-family="Inter,-apple-system,sans-serif" font-weight="500">${emoji} ${label}</text>`;
+  if (isFound) {
+    txt = `<text x="${mid}" y="${y + h/2 - 3}" text-anchor="middle" font-size="11" fill="${tf}" font-family="Inter,-apple-system,sans-serif" font-weight="600">${emoji} ${label}</text>`;
+    txt += `<text x="${mid}" y="${y + h/2 + 11}" text-anchor="middle" font-size="8.5" fill="${tf}" font-family="Inter,-apple-system,sans-serif" opacity=".55">Фундамент</text>`;
+  }
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="1" ${dash} rx="1"/>` + txt;
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function setContent(html) {
+  const root = document.getElementById('root');
+  root.innerHTML = html;
+  root.classList.remove('animate-in');
+  void root.offsetWidth;
+  root.classList.add('animate-in');
+}
+
+function renderIntro() {
+  setContent(`
+    <div class="intro">
+      <div class="intro-eyebrow">SKVOT × Конструктор</div>
+      <div class="intro-emoji">🏗</div>
+      <div class="intro-title">Збудуй будинок кроками дизайнера</div>
+      <div class="intro-sub">Перетягуй правильний блок до будинку. Правильний — вбудовується. Неправильний — відскакує і пояснює чому.</div>
+      <div class="intro-info">
+        <div class="info-stat"><span class="info-num">7</span><span class="info-label">кроків</span></div>
+        <div class="info-stat"><span class="info-num">3</span><span class="info-label">варіанти</span></div>
+        <div class="info-stat"><span class="info-num">~4 хв</span><span class="info-label">часу</span></div>
+      </div>
+      <button class="primary-btn" onclick="startGame()">Почати будувати →</button>
+    </div>
+  `);
+}
+
+function renderQuestion() {
+  const s = steps[current];
+  const pct = (current / TOTAL) * 100;
+  const choices = shuffle([
+    { label: s.correct.label, isCorrect: true, feedback: '' },
+    { label: s.wrong[0].label, isCorrect: false, feedback: s.wrong[0].feedback },
+    { label: s.wrong[1].label, isCorrect: false, feedback: s.wrong[1].feedback }
+  ]);
+  const dots = steps.map((_, i) =>
+    `<div class="dot ${i < current ? 'done' : i === current ? 'active' : ''}"></div>`
+  ).join('');
+
+  setContent(`
+    <div class="top-row">
+      <span class="top-label">Поверх ${current + 1} / ${TOTAL}</span>
+      <div class="step-dots">${dots}</div>
+    </div>
+    <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+    <div class="house-area">
+      <div id="drop-zone">${houseSVG()}</div>
+      <div class="drop-hint" id="drop-hint">⬆ перетягни блок сюди</div>
+    </div>
+    <div class="q-scene">${s.scene}</div>
+    <div class="q-text">${s.question}</div>
+    <div class="blocks-zone" id="blocks-zone">
+      ${choices.map((c, i) => `
+        <div class="block-card" id="block-${i}"
+          data-correct="${c.isCorrect}"
+          data-feedback="${c.feedback}"
+          data-label="${c.label}">
+          <span class="block-label">${c.label}</span>
+        </div>`).join('')}
+    </div>
+    <div class="feedback" id="feedback"></div>
+  `);
+
+  document.querySelectorAll('.block-card').forEach(card => {
+    card.addEventListener('pointerdown', onPointerDown);
+  });
+}
+
+function onPointerDown(e) {
+  e.preventDefault();
+  const card = e.currentTarget;
+  if (card.classList.contains('disabled') || card.classList.contains('picked')) return;
+
+  origRect = card.getBoundingClientRect();
+  const offX = e.clientX - origRect.left;
+  const offY = e.clientY - origRect.top;
+
+  const ghost = document.getElementById('ghost');
+  ghost.textContent = card.dataset.label;
+  ghost.style.cssText = `display:flex; width:${origRect.width}px; left:${origRect.left}px; top:${origRect.top}px; transition:none;`;
+
+  card.classList.add('picked');
+
+  const hint = document.getElementById('drop-hint');
+  if (hint) { hint.classList.add('active'); hint.textContent = '⬆ відпусти над будинком'; }
+  document.getElementById('feedback').classList.remove('show');
+
+  function onMove(e) {
+    ghost.style.left = (e.clientX - offX) + 'px';
+    ghost.style.top  = (e.clientY - offY) + 'px';
+    const dz = document.getElementById('drop-zone');
+    if (dz) {
+      const r = dz.getBoundingClientRect();
+      dz.classList.toggle('over',
+        e.clientX >= r.left && e.clientX <= r.right &&
+        e.clientY >= r.top  && e.clientY <= r.bottom
+      );
+    }
+  }
+
+  function onUp(e) {
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+
+    const dz = document.getElementById('drop-zone');
+    let dropped = false;
+    if (dz) {
+      const r = dz.getBoundingClientRect();
+      dropped = e.clientX >= r.left && e.clientX <= r.right &&
+                e.clientY >= r.top  && e.clientY <= r.bottom;
+      dz.classList.remove('over');
+    }
+
+    const isCorrect = card.dataset.correct === 'true';
+
+    if (dropped && isCorrect) {
+      ghost.style.display = 'none';
+      card.classList.remove('picked');
+      card.classList.add('disabled', 'correct-flash');
+      document.querySelectorAll('.block-card').forEach(b => b.classList.add('disabled'));
+      const hint = document.getElementById('drop-hint');
+      if (hint) { hint.classList.remove('active'); hint.classList.add('success'); hint.textContent = '✓ правильно!'; }
+      setTimeout(() => { current++; current >= TOTAL ? renderResult() : renderQuestion(); }, 550);
+
+    } else if (dropped && !isCorrect) {
+      snapBack(ghost, card);
+      card.classList.remove('picked');
+      card.classList.add('shake');
+      const fb = card.dataset.feedback;
+      const el = document.getElementById('feedback');
+      if (el && fb) { el.textContent = '← ' + fb; el.classList.add('show'); }
+      const hint = document.getElementById('drop-hint');
+      if (hint) { hint.classList.remove('active'); hint.textContent = '⬆ спробуй інший блок'; }
+      setTimeout(() => card.classList.remove('shake'), 400);
+
+    } else {
+      snapBack(ghost, card);
+      card.classList.remove('picked');
+      const hint = document.getElementById('drop-hint');
+      if (hint) { hint.classList.remove('active'); hint.textContent = '⬆ перетягни блок сюди'; }
+    }
+  }
+
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+
+function snapBack(ghost, card) {
+  if (!origRect) { ghost.style.display = 'none'; return; }
+  ghost.style.transition = 'left .25s ease, top .25s ease, opacity .25s ease';
+  ghost.style.left = origRect.left + 'px';
+  ghost.style.top  = origRect.top  + 'px';
+  ghost.style.opacity = '0';
+  setTimeout(() => { ghost.style.display = 'none'; ghost.style.opacity = '.93'; ghost.style.transition = 'none'; }, 280);
+}
+
+function renderResult() {
+  setContent(`
+    <div class="result">
+      <div class="result-eyebrow">Результат</div>
+      <span class="result-emoji">🏠</span>
+      <div class="result-title">Будинок зведено!</div>
+      <div class="result-desc">Ти пройшов повний цикл роботи дизайнера з клієнтом:</div>
+      <div class="result-steps">
+        ${steps.map(s => `
+          <div class="r-step">
+            <span class="r-step-e">${s.emoji}</span>
+            <span>${s.floor}</span>
+          </div>`).join('')}
+      </div>
+      <button class="primary-btn" onclick="startGame()">Пройти ще раз</button>
+    </div>
+  `);
+}
+
+function startGame() { current = 0; renderQuestion(); }
+renderIntro();
+</script>
+</body>
+</html>
